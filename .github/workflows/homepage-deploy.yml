@@ -59,10 +59,24 @@ jobs:
           pnpm build:site
           test -f dist-site/index.html
 
+      # `secrets` cannot be read in an `if:` directly; hand them to a step that
+      # reports whether the App is configured. Unset → the token step is skipped,
+      # and publishing fails with instructions (never a silent skip).
+      - name: Check homepage publish configuration
+        id: portal-config
+        env:
+          HOMEPAGE_APP_ID: ${{ secrets.HOMEPAGE_APP_ID }}
+          HOMEPAGE_APP_PRIVATE_KEY: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "$HOMEPAGE_APP_ID" ] && [ -n "$HOMEPAGE_APP_PRIVATE_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Mint GitHub App installation token
         id: app-token
-        # Skipped while the App is not configured; publishing then fails and says what to set
-        if: ${{ secrets.HOMEPAGE_APP_ID != '' && secrets.HOMEPAGE_APP_PRIVATE_KEY != '' }}
+        if: steps.portal-config.outputs.configured == 'true'
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ secrets.HOMEPAGE_APP_ID }}
