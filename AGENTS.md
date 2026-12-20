@@ -91,10 +91,11 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - `ccfacts build api` 会先清空输出目录（仅保留 `editor/`），因此实例的完整构建顺序固定为「API → 实例自己的页面 → 编辑器」；`ccfacts build editor` 写入 `<out-dir>/editor`。本仓自己的 `pnpm build:editor` 以测试夹具为实例，只用于证明编辑器可构建。
 - 编辑器发布路径由实例配置的 `editorBasePath` 决定，API 构建保留的输出子目录名固定为 `editor`；实例把 `editorBasePath` 改成别的路径时须自行保证构建输出落在该路径下。
 
-### 2.11 项目主页与 `gh-pages` 分支隔离
+### 2.11 项目主页：`main` → `gh-pages` 分支 → PNIC 门户
 - `site/` 是项目主页，讲项目本身的原则、架构与审批机制：**以项目为主语**，实例只在「官方实例」一句话（`#official-instance`）里出现，取值全部来自 `OFFICIAL_INSTANCES`，页面源码里不得出现任何实例取值（`tests/site.test.ts` 固化）。
-- 主页内容与 `main` 完全隔离：构建产物 `dist-site/` 不进 `main`。`site/publish.ts` 把构建输出推到本仓库的 orphan `gh-pages` 分支——每次推送把该分支替换为一个新的根提交，分支里只有 `dist-site/` 的文件，与 `main` 及任何其他分支都没有共同历史。`site/publish.ts` 必须拒绝推送到 `main` / `master` 或非法分支名，内容与分支现有内容相同时不推送。
-- `.github/workflows/homepage-deploy.yml` 使用工作流自带的 `GITHUB_TOKEN`（`permissions: contents: write`）推送，不依赖 GitHub App 或任何 Secret；令牌缺失时 `site/publish.ts` 必须失败并打印说明。**本仓库不启用 GitHub Pages**；以后需要在线访问该分支时，由维护者在 Settings → Pages 选择 `Deploy from a branch` → `gh-pages`（默认地址 `https://livewithchilichill.github.io/ccfacts/`）。若公开地址随之改变，同步 `src/constants.ts` 与依赖标签。
+- 主页内容与 `main` 完全隔离：构建产物 `dist-site/` 不进 `main`。`site/gh-pages.ts` 把构建输出推到本仓库的 orphan `gh-pages` 分支——每次推送替换为一个新的根提交，分支里只有 `dist-site/` 的文件，与 `main` 及任何其他分支都没有共同历史；必须拒绝推送到 `main` / `master` 或非法分支名，内容与分支现有内容相同时不推送。这一步只用工作流自带的 `GITHUB_TOKEN`（`permissions: contents: write`）。
+- 门户发布器 `site/publish.ts` **只从本仓 `gh-pages` 分支取内容**（不读 `main` 或工作区），同步到门户仓库 `PORTAL_REPO`（`livewithchilichill/nic`）的 `PROJECT_HOMEPAGE_DIR`（`ccfacts/`）目录：只替换这一个目录，内容相同时不提交，源分支没有 `index.html` 时拒绝发布。门户仓库自己的工作流构建部署后，页面出现在 `PROJECT_HOMEPAGE_URL` + 斜杠的目录 URL（`https://nic.livewith.cc/ccfacts/`）——`index.html` 是该目录的索引文件，页面 canonical、清单 `project_homepage` 与链接中不得出现 `index.html`。
+- `.github/workflows/homepage-deploy.yml` 分两个作业：`gh-pages` 用 `GITHUB_TOKEN`（`permissions: contents: write`）推本仓分支；`portal`（`needs: gh-pages`）用 `actions/create-github-app-token` 从 `HOMEPAGE_APP_ID`、`HOMEPAGE_APP_PRIVATE_KEY` 签发只写 `livewithchilichill/nic` 的安装令牌（`secrets` 不能写在 `if:` 里，须由步骤级 `env` 判断）。密钥缺失时 `gh-pages` 照常成功，`portal` 必须失败并由 `site/publish.ts` 打印配置说明，不得静默跳过。门户仓库的 `tools/stage.mjs` 必须把 `ccfacts/` 作为可选目录复制进部署产物。
 - `.github/workflows/pr-check.yml` 必须依次执行：Schema 同步断言、`pnpm typecheck`、`pnpm typecheck:editor`、`pnpm test`、`pnpm build:editor`、`pnpm build:site`，以及带 `CCFACTS_TEST_INSTALL_SMOKE=1` 的安装冒烟（打包 → 装进临时实例 → 运行命令行）。
 
 ---
@@ -104,10 +105,10 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 核心源码：`src/schema.ts`、`src/constants.ts`、`src/instance.ts`（实例配置契约，浏览器可用）、`src/instance-config.ts`（读取配置）、`src/paths.ts`、`src/validator.ts`、`src/schemas-export.ts`、`src/build-api.ts`、`src/infobox-spec.ts`、`src/apply-mutation.ts`、`src/editor-build.ts`（Vite JS API）、`src/cli.ts`（命令行）、`src/index.ts`（库入口，依赖 Node.js）
 - 命令行入口：`bin/ccfacts.mjs`
 - 可视化编辑器：`editor/`（Vite + React + TypeScript；结构、握手协议与安全边界见 `editor/README.md`）
-- 项目主页：`site/page.ts`（页面内容与样式）、`site/build.ts`（输出到 `dist-site/`）、`site/publish.ts`（把构建产物推到本仓库 orphan `gh-pages` 分支）、`site/entry.ts`（命令行入口判断）
+- 项目主页：`site/page.ts`（页面内容与样式）、`site/build.ts`（输出到 `dist-site/`）、`site/gh-pages.ts`（构建产物 → 本仓 orphan `gh-pages` 分支）、`site/publish.ts`（`gh-pages` 分支 → 门户仓库 `ccfacts/`）、`site/entry.ts`（命令行入口判断）
 - 治理与模板：`GOVERNANCE.md`、`.github/ISSUE_TEMPLATE/property-proposal.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`templates/*.template.yaml`、`schemas/*.schema.json`
 - 工作流：`.github/workflows/pr-check.yml`、`.github/workflows/homepage-deploy.yml`
-- 测试：`tests/ccfacts.test.ts`（校验器、构建、Infobox 声明、模板）、`tests/instance.test.ts`（实例配置契约与编辑器共享模块的浏览器可用性）、`tests/editor.test.ts`（编辑器逻辑与渲染）、`tests/site.test.ts`（项目主页：内容边界、地址、可复现、两套配色的对比度与窄屏布局、`gh-pages` 分支发布）、`tests/package.test.ts`（打包清单与安装冒烟）；`tests/contrast.ts` 是 WCAG 对比度计算；`tests/fixtures/` 是示例实例配置
+- 测试：`tests/ccfacts.test.ts`（校验器、构建、Infobox 声明、模板）、`tests/instance.test.ts`（实例配置契约与编辑器共享模块的浏览器可用性）、`tests/editor.test.ts`（编辑器逻辑与渲染）、`tests/site.test.ts`（项目主页：内容边界、地址、可复现、两套配色的对比度与窄屏布局、`gh-pages` 分支发布与门户发布）、`tests/package.test.ts`（打包清单与安装冒烟）；`tests/contrast.ts` 是 WCAG 对比度计算；`tests/fixtures/` 是示例实例配置
 - 必跑校验命令（顺序固定；任何改动后全部通过方可汇报完成）：
   ```bash
   pnpm build:schemas
@@ -124,8 +125,8 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 
 > 接手 Agent 须先核验各仓库的 `git status` 与线上地址，不得把本地已校验假设为已上线。
 
-- 项目仓库 `livewithchilichill/ccfacts`：`main` 已推送，标签 `v3.0.0` 已发布（对应首个提交；其后 main 上的 workflow 修复与发布脚本改动不改变 npm 包内容）。实例仓库 `livewithchilichill/opendata` 的 `main` 已推送，依赖 `github:livewithchilichill/ccfacts#v3.0.0`。
-- 项目主页：`homepage-deploy.yml` 把 `dist-site/` 推到本仓 orphan `gh-pages` 分支，**无需任何 Secret**；本仓不启用 GitHub Pages，`https://nic.livewith.cc/ccfacts` 目前没有部署来源。需要在线访问该分支时，在 `livewithchilichill/ccfacts` 的 Settings → Pages 选择 `Deploy from a branch` → `gh-pages`（默认地址 `https://livewithchilichill.github.io/ccfacts/`）。
+- 项目仓库 `livewithchilichill/ccfacts`：`main` 已推送，标签 `v3.0.0` 已发布（对应首个提交；其后 main 上的 workflow 修复与发布脚本改动不改变 npm 包内容）。实例仓库 `livewithchilichill/opendata` 的 `main` 已推送，依赖 `github:livewithchilichill/ccfacts#v3.0.0`。门户仓库 `livewithchilichill/nic` 的 `tools/stage.mjs` 已把 `ccfacts/` 列为可选目录。
+- 项目主页：`homepage-deploy.yml` 的 `gh-pages` 作业无需任何 Secret；`portal` 作业需要本仓库密钥 `HOMEPAGE_APP_ID`、`HOMEPAGE_APP_PRIVATE_KEY`（App 只安装到 `livewithchilichill/nic`），未配置之前 `nic` 里不会有 `ccfacts/`，`https://nic.livewith.cc/ccfacts/` 也未上线。
 - 实例：`livewithchilichill/opendata` 需开启 Pages（Source: `GitHub Actions`）并绑定 `data.livewith.cc`；`dashboard-dispatch.yml` 需要实例仓库的 `CCFACTS_APP_ID`、`CCFACTS_APP_PRIVATE_KEY`。
 - 许可证：本仓尚无 LICENSE 文件，对外发布为依赖前由维护者决定，Agent 不得代为选择。
 

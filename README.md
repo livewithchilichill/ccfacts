@@ -166,9 +166,14 @@ pnpm dev:editor      # 本地开发编辑器
 
 ## 项目主页
 
-`site/` 生成 CCFacts 自己的主页：`pnpm build:site` 输出一个自包含的 `dist-site/index.html`（无脚本、无外部资源，逐字节可复现）。构建产物是**纯构建输出**，不进 `main`：`homepage-deploy.yml` 在影响主页的改动合入 `main` 后构建，并用工作流自带的 `GITHUB_TOKEN`（`permissions: contents: write`）把它推到本仓库的 orphan `gh-pages` 分支——该分支只含一个根提交、内容就是 `dist-site/` 的全部文件，与 `main`（源码）和任何其他分支都没有共同历史。
+`site/` 生成 CCFacts 自己的主页：`pnpm build:site` 输出一个自包含的 `dist-site/index.html`（无脚本、无外部资源，逐字节可复现）。主页的构建产物是**纯构建输出**，不进 `main`；整条发布链路分两段：
 
-本仓库**没有需要一次性配置的 Secret**（不需要 GitHub App）。本仓库也**不启用** GitHub Pages；以后需要在线访问这个分支时，到 Settings → Pages 选择 `Deploy from a branch` → `gh-pages` 即可（默认地址 `https://livewithchilichill.github.io/ccfacts/`）。页面的公开身份（canonical 地址与 API 清单里的 `project_homepage`）仍是 `https://nic.livewith.cc/ccfacts`，定义在 `src/constants.ts`。
+1. **`main` → 本仓 `gh-pages` 分支**：`homepage-deploy.yml` 的 `gh-pages` 作业在影响主页的改动合入 `main` 后构建，用工作流自带的 `GITHUB_TOKEN`（`permissions: contents: write`）把 `dist-site/` 推到本仓库的 orphan `gh-pages` 分支。该分支每次只有一个根提交、内容就是构建产物，与 `main`（源码）及任何其他分支都没有共同历史。
+2. **`gh-pages` 分支 → PNIC 门户仓库**：`portal` 作业用 `site/publish.ts` 读取本仓 `gh-pages` 分支（不是 `main`，也不是工作区），把内容同步到 `livewithchilichill/nic` 的 `ccfacts/` 目录；门户仓库自己的工作流随后构建并部署，页面出现在 <https://nic.livewith.cc/ccfacts/>——目录 URL，`index.html` 是该目录的索引文件，不会出现在地址里。写另一个仓库需要一个安装在 `livewithchilichill/nic` 的 GitHub App 安装令牌：
+
+   - 在本仓库 Settings → Secrets and variables → Actions 配置密钥 `HOMEPAGE_APP_ID` 与 `HOMEPAGE_APP_PRIVATE_KEY`（App 权限只需 Contents: read and write，只安装到 `nic`）。
+   - 未配置时 `gh-pages` 作业照常成功，`portal` 作业失败并打印配置说明——这是有意的，避免主页悄悄不发布。
+   - 门户仓库的 `tools/stage.mjs` 把 `ccfacts/` 作为可选目录复制进部署产物（已随 `nic` 仓库提供）。
 
 数据发布、Dashboard 派发所需的 Pages、自定义域名与 App 密钥都属于实例仓库，不在本仓库配置。
 

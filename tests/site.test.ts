@@ -11,7 +11,10 @@ import {
   GOVERNANCE_URL,
   NON_AFFILIATION_ZH,
   OFFICIAL_INSTANCES,
+  PORTAL_BRANCH,
+  PORTAL_REPO,
   PROJECT_HOMEPAGE_BASE_PATH,
+  PROJECT_HOMEPAGE_DIR,
   PROJECT_HOMEPAGE_ORIGIN,
   PROJECT_HOMEPAGE_URL,
   PROJECT_PORTAL_URL,
@@ -25,7 +28,8 @@ import {
 import { contrast } from './contrast.js';
 import { DEFAULT_SITE_OUT_DIR, buildSite } from '../site/build.js';
 import { renderProjectHomepageHtml } from '../site/page.js';
-import { HOMEPAGE_BRANCH, publishSite } from '../site/publish.js';
+import { HOMEPAGE_BRANCH, publishGhPages } from '../site/gh-pages.js';
+import { publishSite } from '../site/publish.js';
 
 const tempDirs: string[] = [];
 
@@ -230,6 +234,20 @@ describe('project homepage (site/)', () => {
     }
   });
 
+  it('is served at a directory URL that never shows the index.html file name', () => {
+    const html = renderProjectHomepageHtml();
+
+    // GitHub Pages serves ccfacts/index.html at /ccfacts/; the canonical address is that directory
+    expect(html).toContain(`<link rel="canonical" href="${projectHomepageUrl()}">`);
+    expect(projectHomepageUrl()).toBe('https://nic.livewith.cc/ccfacts/');
+    expect(projectHomepageUrl().endsWith('/')).toBe(true);
+    // Nothing in the page links to the file name, explicitly or encoded
+    expect(html).not.toMatch(/ccfacts\/index\.html|ccfacts%2Findex\.html/i);
+    // The manifest advertises the directory without the file name either
+    expect(PROJECT_HOMEPAGE_URL).toBe('https://nic.livewith.cc/ccfacts');
+    expect(PROJECT_HOMEPAGE_URL).not.toContain('index.html');
+  });
+
   it('keeps every internal address under the /ccfacts/ base path', () => {
     const html = renderProjectHomepageHtml();
     // The portal's own front page is a sibling page of this homepage, not part of it
@@ -292,7 +310,7 @@ describe('project homepage (site/)', () => {
   });
 });
 
-describe('homepage publishing (site/publish.ts)', () => {
+describe('homepage publishing', () => {
   const hasGit = spawnSync('git', ['--version']).status === 0;
 
   /** Runs git against a bare remote repository. */
@@ -313,6 +331,14 @@ describe('homepage publishing (site/publish.ts)', () => {
     if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
   }
 
+  async function writeFiles(root: string, files: Record<string, string>): Promise<void> {
+    for (const [relative, content] of Object.entries(files)) {
+      const full = path.join(root, relative);
+      await fs.mkdir(path.dirname(full), { recursive: true });
+      await fs.writeFile(full, content, 'utf8');
+    }
+  }
+
   /** A stand-in for this repository's remote: a `main` branch the homepage branch must stay apart from. */
   async function makeRemote(): Promise<string> {
     const root = await makeTempDir();
@@ -322,6 +348,55 @@ describe('homepage publishing (site/publish.ts)', () => {
     gitIn(bare, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
     gitIn(root, ['clone', '--quiet', bare, seed]);
     await fs.writeFile(path.join(seed, 'README.md'), '# source\n', 'utf8');
+    gitIn(seed, ['add', '-A']);
+    gitIn(seed, ['-c', 'user.name=Seed', '-c', 'user.email=seed@example.com', 'commit', '--quiet', '-m', 'seed']);
+    gitIn(seed, ['push', '--quiet', 'origin', 'main']);
+    return bare;
+  }
+
+  /**
+   * A stand-in for the ccfacts remote the portal publisher reads: a `main`
+   * branch (source code) and a `gh-pages` branch (the built homepage).
+   */
+  async function makeSourceRepo(options: { ghPagesFiles?: Record<string, string> } = {}): Promise<string> {
+    const root = await makeTempDir();
+    const bare = path.join(root, 'ccfacts.git');
+    gitIn(undefined, ['init', '--quiet', '--bare', bare]);
+    gitIn(bare, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
+
+    const mainSeed = path.join(root, 'seed-main');
+    gitIn(undefined, ['init', '--quiet', '-b', 'main', mainSeed]);
+    await writeFiles(mainSeed, {
+      'README.md': '# source main\n',
+      'index.html': '<html>main branch is source code, never the published homepage</html>\n',
+    });
+    gitIn(mainSeed, ['add', '-A']);
+    gitIn(mainSeed, ['-c', 'user.name=Seed', '-c', 'user.email=seed@example.com', 'commit', '--quiet', '-m', 'source']);
+    gitIn(mainSeed, ['push', '--quiet', bare, 'main']);
+
+    const pagesSeed = path.join(root, 'seed-pages');
+    gitIn(undefined, ['init', '--quiet', '-b', HOMEPAGE_BRANCH, pagesSeed]);
+    await writeFiles(pagesSeed, options.ghPagesFiles ?? { 'index.html': '<html>built homepage</html>\n' });
+    gitIn(pagesSeed, ['add', '-A']);
+    gitIn(pagesSeed, ['-c', 'user.name=Seed', '-c', 'user.email=seed@example.com', 'commit', '--quiet', '-m', 'homepage']);
+    gitIn(pagesSeed, ['push', '--quiet', bare, HOMEPAGE_BRANCH]);
+    return bare;
+  }
+
+  /** A stand-in for the PNIC portal repository: a root page, another project and a stale ccfacts/. */
+  async function makePortalRepo(): Promise<string> {
+    const root = await makeTempDir();
+    const bare = path.join(root, 'nic.git');
+    const seed = path.join(root, 'seed');
+    gitIn(undefined, ['init', '--quiet', '--bare', bare]);
+    gitIn(bare, ['symbolic-ref', 'HEAD', 'refs/heads/main']);
+    gitIn(root, ['clone', '--quiet', bare, seed]);
+    await writeFiles(seed, {
+      'index.html': '<html>NIC</html>',
+      'other-project/index.html': 'other project',
+      [`${PROJECT_HOMEPAGE_DIR}/index.html`]: 'stale homepage',
+      [`${PROJECT_HOMEPAGE_DIR}/stale-asset.css`]: 'stale',
+    });
     gitIn(seed, ['add', '-A']);
     gitIn(seed, ['-c', 'user.name=Seed', '-c', 'user.email=seed@example.com', 'commit', '--quiet', '-m', 'seed']);
     gitIn(seed, ['push', '--quiet', 'origin', 'main']);
@@ -363,117 +438,211 @@ describe('homepage publishing (site/publish.ts)', () => {
     return distDir;
   }
 
-  it('names the homepage branch gh-pages, apart from the default branch', () => {
-    expect(HOMEPAGE_BRANCH).toBe('gh-pages');
-    expect(HOMEPAGE_BRANCH).not.toBe('main');
+  describe('the gh-pages branch (site/gh-pages.ts)', () => {
+    it('names the homepage branch gh-pages, apart from the default branch', () => {
+      expect(HOMEPAGE_BRANCH).toBe('gh-pages');
+      expect(HOMEPAGE_BRANCH).not.toBe('main');
+    });
+
+    describe.skipIf(!hasGit)('with git available', () => {
+      it('publishes the homepage as an orphan branch, isolated from main and recording the source commit', async () => {
+        const bare = await makeRemote();
+        const distDir = await buildToTempDir();
+
+        const result = await publishGhPages({ repo: bare, distDir, sourceSha: 'abc1234' });
+
+        expect(result.published).toBe(true);
+        expect(result.files).toBe(1);
+
+        const branch = readBranch(bare, HOMEPAGE_BRANCH);
+        expect(branch.exists).toBe(true);
+        // Nothing but the built page: no source files, no leftovers
+        expect(branch.files).toEqual(['index.html']);
+        // What the portal publisher reads is the committed blob: identical to the build, byte for byte
+        expect(committedBytes(bare, `refs/heads/${HOMEPAGE_BRANCH}`, 'index.html').equals(await fs.readFile(path.join(distDir, 'index.html')))).toBe(true);
+        // A single root commit of its own: no shared history with main, in either direction
+        expect(branch.commits).toBe(1);
+        expect(inBare(bare, ['merge-base', 'refs/heads/main', `refs/heads/${HOMEPAGE_BRANCH}`]).status).not.toBe(0);
+        expect(branch.lastMessage).toContain('chore(homepage): publish CCFacts project homepage');
+        expect(branch.lastMessage).toContain('Source: livewithchilichill/ccfacts@abc1234');
+        expect(branch.lastAuthor).toBe('github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>');
+
+        // main is exactly as it was
+        const main = readBranch(bare, 'main');
+        expect(main.files).toEqual(['README.md']);
+        expect(main.commits).toBe(1);
+        expect(committedBytes(bare, 'refs/heads/main', 'README.md').toString('utf8')).toContain('# source');
+      });
+
+      it('pushes nothing when the branch already holds the same homepage', async () => {
+        const bare = await makeRemote();
+        const distDir = await buildToTempDir();
+        await publishGhPages({ repo: bare, distDir });
+        const before = readBranch(bare, HOMEPAGE_BRANCH);
+
+        const again = await publishGhPages({ repo: bare, distDir, sourceSha: 'abc1234' });
+
+        expect(again.published).toBe(false);
+        const after = readBranch(bare, HOMEPAGE_BRANCH);
+        expect(after.commits).toBe(1);
+        expect(after.sha).toBe(before.sha);
+      });
+
+      it('replaces the branch with one fresh root commit when the homepage changes', async () => {
+        const bare = await makeRemote();
+        const distDir = await buildToTempDir();
+        await publishGhPages({ repo: bare, distDir });
+        const before = readBranch(bare, HOMEPAGE_BRANCH);
+
+        await fs.appendFile(path.join(distDir, 'index.html'), '\n<!-- changed -->\n', 'utf8');
+        const result = await publishGhPages({ repo: bare, distDir });
+
+        expect(result.published).toBe(true);
+        const after = readBranch(bare, HOMEPAGE_BRANCH);
+        expect(after.files).toEqual(['index.html']);
+        expect(committedBytes(bare, `refs/heads/${HOMEPAGE_BRANCH}`, 'index.html').toString('utf8')).toContain('<!-- changed -->');
+        // Still one commit: the branch is replaced, not accumulated
+        expect(after.commits).toBe(1);
+        expect(after.sha).not.toBe(before.sha);
+        expect(readBranch(bare, 'main').files).toEqual(['README.md']);
+      });
+
+      it('refuses to publish the homepage to main or to an invalid branch name', async () => {
+        const bare = await makeRemote();
+        const distDir = await buildToTempDir();
+
+        await expect(publishGhPages({ repo: bare, distDir, branch: 'main' })).rejects.toThrow(/never main/);
+        await expect(publishGhPages({ repo: bare, distDir, branch: 'bad branch' })).rejects.toThrow(/Refusing to publish/);
+
+        const main = readBranch(bare, 'main');
+        expect(main.files).toEqual(['README.md']);
+        expect(main.commits).toBe(1);
+        expect(readBranch(bare, HOMEPAGE_BRANCH).exists).toBe(false);
+      });
+
+      it('stops before touching the remote when the homepage was not built', async () => {
+        const bare = await makeRemote();
+        const empty = await makeTempDir();
+
+        await expect(publishGhPages({ repo: bare, distDir: empty })).rejects.toThrow(/run pnpm build:site first/);
+
+        expect(readBranch(bare, 'main').commits).toBe(1);
+        expect(readBranch(bare, HOMEPAGE_BRANCH).exists).toBe(false);
+      });
+    });
+
+    it('requires a token for the GitHub destination', async () => {
+      const distDir = await buildToTempDir();
+
+      await expect(publishGhPages({ distDir })).rejects.toThrow(/needs a token/);
+    });
+
+    it('fails with instructions when the workflow hands over no token', async () => {
+      const repositoryRoot = path.dirname(DEFAULT_SITE_OUT_DIR);
+      const result = spawnSync(process.execPath, ['--import', 'tsx', 'site/gh-pages.ts'], {
+        cwd: repositoryRoot,
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_TOKEN: '', GITHUB_REPOSITORY: 'livewithchilichill/ccfacts' },
+      });
+
+      // No token means failed, never silently skipped
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('::error::Project homepage was not published to the gh-pages branch');
+      expect(result.stderr).toContain('GITHUB_TOKEN');
+      expect(result.stderr).toContain('permissions: contents: write');
+      expect(result.stdout).toBe('');
+    });
   });
 
-  describe.skipIf(!hasGit)('with git available', () => {
-    it('publishes the homepage as an orphan branch, isolated from main and recording the source commit', async () => {
-      const bare = await makeRemote();
-      const distDir = await buildToTempDir();
-
-      const result = await publishSite({ repo: bare, distDir, sourceSha: 'abc1234' });
-
-      expect(result.published).toBe(true);
-      expect(result.files).toBe(1);
-
-      const branch = readBranch(bare, HOMEPAGE_BRANCH);
-      expect(branch.exists).toBe(true);
-      // Nothing but the built page: no source files, no leftovers
-      expect(branch.files).toEqual(['index.html']);
-      // What Pages would serve is the committed blob: identical to the build, byte for byte
-      expect(committedBytes(bare, `refs/heads/${HOMEPAGE_BRANCH}`, 'index.html').equals(await fs.readFile(path.join(distDir, 'index.html')))).toBe(true);
-      // A single root commit of its own: no shared history with main, in either direction
-      expect(branch.commits).toBe(1);
-      expect(inBare(bare, ['merge-base', 'refs/heads/main', `refs/heads/${HOMEPAGE_BRANCH}`]).status).not.toBe(0);
-      expect(branch.lastMessage).toContain('chore(homepage): publish CCFacts project homepage');
-      expect(branch.lastMessage).toContain('Source: livewithchilichill/ccfacts@abc1234');
-      expect(branch.lastAuthor).toBe('github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>');
-
-      // main is exactly as it was
-      const main = readBranch(bare, 'main');
-      expect(main.files).toEqual(['README.md']);
-      expect(main.commits).toBe(1);
-      expect(committedBytes(bare, 'refs/heads/main', 'README.md').toString('utf8')).toContain('# source');
+  describe('the PNIC portal publisher (site/publish.ts)', () => {
+    it('names the portal repository, branch and directory in the project constants', () => {
+      expect(PORTAL_REPO).toBe('livewithchilichill/nic');
+      expect(PORTAL_BRANCH).toBe('main');
+      expect(PROJECT_HOMEPAGE_DIR).toBe('ccfacts');
+      expect(PROJECT_HOMEPAGE_BASE_PATH).toBe(`/${PROJECT_HOMEPAGE_DIR}/`);
     });
 
-    it('pushes nothing when the branch already holds the same homepage', async () => {
-      const bare = await makeRemote();
-      const distDir = await buildToTempDir();
-      await publishSite({ repo: bare, distDir });
-      const before = readBranch(bare, HOMEPAGE_BRANCH);
+    describe.skipIf(!hasGit)('with git available', () => {
+      it('publishes the gh-pages branch into ccfacts/ of the portal repository and records the source commit', async () => {
+        const source = await makeSourceRepo();
+        const portal = await makePortalRepo();
 
-      const again = await publishSite({ repo: bare, distDir, sourceSha: 'abc1234' });
+        const result = await publishSite({ sourceRepo: source, repo: portal, sourceSha: 'abc1234' });
 
-      expect(again.published).toBe(false);
-      const after = readBranch(bare, HOMEPAGE_BRANCH);
-      expect(after.commits).toBe(1);
-      expect(after.sha).toBe(before.sha);
+        expect(result.published).toBe(true);
+        const state = readBranch(portal, PORTAL_BRANCH);
+        // Only ccfacts/ changed; stale homepage files are gone; every other file stays
+        expect(state.files).toEqual(['ccfacts/index.html', 'index.html', 'other-project/index.html']);
+        expect(committedBytes(portal, `refs/heads/${PORTAL_BRANCH}`, 'ccfacts/index.html').toString('utf8')).toBe('<html>built homepage</html>\n');
+        expect(committedBytes(portal, `refs/heads/${PORTAL_BRANCH}`, 'index.html').toString('utf8')).toBe('<html>NIC</html>');
+        expect(committedBytes(portal, `refs/heads/${PORTAL_BRANCH}`, 'other-project/index.html').toString('utf8')).toBe('other project');
+        expect(state.commits).toBe(2);
+        expect(state.lastMessage).toContain('chore(homepage): publish CCFacts project homepage');
+        expect(state.lastMessage).toContain('Source: livewithchilichill/ccfacts@abc1234');
+        expect(state.lastAuthor).toBe('github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>');
+      });
+
+      it('reads the gh-pages branch, never another branch of the source repository', async () => {
+        const source = await makeSourceRepo();
+        const portal = await makePortalRepo();
+
+        await publishSite({ sourceRepo: source, repo: portal });
+
+        // The source main branch also has an index.html; the portal got the one from gh-pages
+        const state = readBranch(portal, PORTAL_BRANCH);
+        expect(state.files.filter((file) => file.startsWith(`${PROJECT_HOMEPAGE_DIR}/`))).toEqual([`${PROJECT_HOMEPAGE_DIR}/index.html`]);
+        expect(committedBytes(portal, `refs/heads/${PORTAL_BRANCH}`, `${PROJECT_HOMEPAGE_DIR}/index.html`).toString('utf8')).toBe('<html>built homepage</html>\n');
+      });
+
+      it('pushes nothing when the portal directory is already up to date', async () => {
+        const source = await makeSourceRepo();
+        const portal = await makePortalRepo();
+        await publishSite({ sourceRepo: source, repo: portal });
+
+        const again = await publishSite({ sourceRepo: source, repo: portal, sourceSha: 'abc1234' });
+
+        expect(again.published).toBe(false);
+        expect(readBranch(portal, PORTAL_BRANCH).commits).toBe(2);
+      });
+
+      it('refuses to replace the whole portal repository or leave its tree', async () => {
+        const source = await makeSourceRepo();
+        const portal = await makePortalRepo();
+
+        await expect(publishSite({ sourceRepo: source, repo: portal, dir: '/' })).rejects.toThrow(/Refusing to publish/);
+        await expect(publishSite({ sourceRepo: source, repo: portal, dir: '../outside' })).rejects.toThrow(/Refusing to publish/);
+
+        expect(readBranch(portal, PORTAL_BRANCH).commits).toBe(1);
+      });
+
+      it('refuses to publish when the source branch has no index.html', async () => {
+        const source = await makeSourceRepo({ ghPagesFiles: { 'README.md': 'no homepage here' } });
+        const portal = await makePortalRepo();
+
+        await expect(publishSite({ sourceRepo: source, repo: portal })).rejects.toThrow(/has no index\.html/);
+
+        expect(readBranch(portal, PORTAL_BRANCH).commits).toBe(1);
+      });
     });
 
-    it('replaces the branch with one fresh root commit when the homepage changes', async () => {
-      const bare = await makeRemote();
-      const distDir = await buildToTempDir();
-      await publishSite({ repo: bare, distDir });
-      const before = readBranch(bare, HOMEPAGE_BRANCH);
-
-      await fs.appendFile(path.join(distDir, 'index.html'), '\n<!-- changed -->\n', 'utf8');
-      const result = await publishSite({ repo: bare, distDir });
-
-      expect(result.published).toBe(true);
-      const after = readBranch(bare, HOMEPAGE_BRANCH);
-      expect(after.files).toEqual(['index.html']);
-      expect(committedBytes(bare, `refs/heads/${HOMEPAGE_BRANCH}`, 'index.html').toString('utf8')).toContain('<!-- changed -->');
-      // Still one commit: the branch is replaced, not accumulated
-      expect(after.commits).toBe(1);
-      expect(after.sha).not.toBe(before.sha);
-      expect(readBranch(bare, 'main').files).toEqual(['README.md']);
+    it('requires a token for the GitHub portal destination', async () => {
+      await expect(publishSite({})).rejects.toThrow(/needs a token/);
     });
 
-    it('refuses to publish the homepage to main or to an invalid branch name', async () => {
-      const bare = await makeRemote();
-      const distDir = await buildToTempDir();
+    it('fails with instructions when the workflow hands over no portal token', async () => {
+      const repositoryRoot = path.dirname(DEFAULT_SITE_OUT_DIR);
+      const result = spawnSync(process.execPath, ['--import', 'tsx', 'site/publish.ts'], {
+        cwd: repositoryRoot,
+        encoding: 'utf8',
+        env: { ...process.env, PORTAL_TOKEN: '' },
+      });
 
-      await expect(publishSite({ repo: bare, distDir, branch: 'main' })).rejects.toThrow(/never main/);
-      await expect(publishSite({ repo: bare, distDir, branch: 'bad branch' })).rejects.toThrow(/Refusing to publish/);
-
-      const main = readBranch(bare, 'main');
-      expect(main.files).toEqual(['README.md']);
-      expect(main.commits).toBe(1);
-      expect(readBranch(bare, HOMEPAGE_BRANCH).exists).toBe(false);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('::error::Project homepage was not published');
+      expect(result.stderr).toContain(PORTAL_REPO);
+      expect(result.stderr).toContain('HOMEPAGE_APP_ID');
+      expect(result.stderr).toContain('HOMEPAGE_APP_PRIVATE_KEY');
+      expect(result.stdout).toBe('');
     });
-
-    it('stops before touching the remote when the homepage was not built', async () => {
-      const bare = await makeRemote();
-      const empty = await makeTempDir();
-
-      await expect(publishSite({ repo: bare, distDir: empty })).rejects.toThrow(/run pnpm build:site first/);
-
-      expect(readBranch(bare, 'main').commits).toBe(1);
-      expect(readBranch(bare, HOMEPAGE_BRANCH).exists).toBe(false);
-    });
-  });
-
-  it('requires a token for the GitHub destination', async () => {
-    const distDir = await buildToTempDir();
-
-    await expect(publishSite({ distDir })).rejects.toThrow(/GITHUB_TOKEN/);
-  });
-
-  it('fails with instructions when the workflow hands over no token', async () => {
-    const repositoryRoot = path.dirname(DEFAULT_SITE_OUT_DIR);
-    const result = spawnSync(process.execPath, ['--import', 'tsx', 'site/publish.ts'], {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-      env: { ...process.env, GITHUB_TOKEN: '', GITHUB_REPOSITORY: 'livewithchilichill/ccfacts' },
-    });
-
-    // No token means failed, never silently skipped
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('::error::Project homepage was not published');
-    expect(result.stderr).toContain('GITHUB_TOKEN');
-    expect(result.stderr).toContain('permissions: contents: write');
-    expect(result.stdout).toBe('');
   });
 });

@@ -1,16 +1,25 @@
-name: Publish Project Homepage (gh-pages branch)
+name: Publish Project Homepage
 
-# The project homepage is build output, not source: it lives in this
-# repository's orphan `gh-pages` branch, completely isolated from `main` (and
-# from every other branch). This workflow builds `site/` and replaces that
-# branch with one root commit that holds only the files of `dist-site/`.
+# The project homepage is build output, not source. Two steps, two places:
 #
-# It pushes with the workflow's own GITHUB_TOKEN (`permissions: contents:
-# write`) — no GitHub App to create, no secret to configure.
+# 1. `gh-pages` job: build `site/` and replace this repository's orphan
+#    `gh-pages` branch with one root commit holding only `dist-site/` — the
+#    homepage content stays completely isolated from `main`. Pushed with the
+#    workflow's own GITHUB_TOKEN (`contents: write`); no secret involved.
+# 2. `portal` job: read that `gh-pages` branch (never `main`) and sync it into
+#    the PNIC portal repository (livewithchilichill/nic) under `ccfacts/`, where
+#    the portal's own workflow deploys it to https://nic.livewith.cc/ccfacts/
+#    (a directory URL: index.html is the directory's index, never in the URL).
+#    Writing another repository needs a GitHub App installation token:
+#    `HOMEPAGE_APP_ID` and `HOMEPAGE_APP_PRIVATE_KEY` are repository secrets.
 #
-# GitHub Pages is not switched on by this repository. To serve the branch
-# later, set Settings → Pages → Source: Deploy from a branch → `gh-pages`
-# (the default address would then be https://livewithchilichill.github.io/ccfacts/).
+# One-time setup in this repository (Settings → Secrets and variables → Actions):
+#   Secret  HOMEPAGE_APP_ID           the App ID of a GitHub App
+#   Secret  HOMEPAGE_APP_PRIVATE_KEY  that App's private key (.pem)
+# Create the App with the Contents: read and write permission and install it on
+# the portal repository (livewithchilichill/nic) only. Until both secrets are
+# set the gh-pages job still succeeds and the portal job fails with
+# instructions — on purpose, so the homepage never stops publishing silently.
 
 on:
   push:
@@ -25,15 +34,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: homepage
   cancel-in-progress: true
 
 jobs:
-  publish:
+  gh-pages:
+    # main (source) → build → this repository's orphan gh-pages branch
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -62,4 +74,63 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_SHA: ${{ github.sha }}
+        run: pnpm exec tsx site/gh-pages.ts
+
+  portal:
+    # gh-pages branch (this repository) → PNIC portal repository, ccfacts/ directory
+    needs: gh-pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `secrets` cannot be read in an `if:` directly; hand them to a step that
+      # reports whether the App is configured. Unset → the token step is skipped,
+      # and publishing fails with instructions (never a silent skip).
+      - name: Check portal publish configuration
+        id: portal-config
+        env:
+          HOMEPAGE_APP_ID: ${{ secrets.HOMEPAGE_APP_ID }}
+          HOMEPAGE_APP_PRIVATE_KEY: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "$HOMEPAGE_APP_ID" ] && [ -n "$HOMEPAGE_APP_PRIVATE_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint GitHub App installation token
+        id: app-token
+        if: steps.portal-config.outputs.configured == 'true'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.HOMEPAGE_APP_ID }}
+          private-key: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
+          owner: livewithchilichill
+          repositories: nic
+
+      # The App token writes the portal repository, and its push starts the
+      # portal's own deploy workflow. The source — this repository's gh-pages
+      # branch — is read with the workflow's read-only token.
+      - name: Publish the gh-pages branch to the PNIC portal
+        env:
+          PORTAL_TOKEN: ${{ steps.app-token.outputs.token }}
+          PORTAL_SOURCE_SHA: ${{ github.sha }}
+          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_BRANCH: gh-pages
         run: pnpm exec tsx site/publish.ts
