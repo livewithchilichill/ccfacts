@@ -19,21 +19,15 @@ export const REPO_SLUG = 'livewithchilichill/ccfacts';
 export const REPO_URL = `https://github.com/${REPO_SLUG}`;
 
 /**
- * The project homepage lives on the PNIC portal, in its own directory of the
- * portal repository (a repository can bind only one custom domain, and this
- * repository's Pages is not used for the homepage).
+ * Public identity of the project homepage on the PNIC portal. The built page
+ * itself lives in this repository's orphan `gh-pages` branch, apart from
+ * `main` (see `site/publish.ts`); `PROJECT_HOMEPAGE_ORIGIN` is the portal's own
+ * address, which the page uses for its canonical URL and internal links.
  */
 export const PROJECT_HOMEPAGE_ORIGIN = 'https://nic.livewith.cc';
 export const PROJECT_PORTAL_URL = `${PROJECT_HOMEPAGE_ORIGIN}/`;
-/** `owner/name` of the repository behind the portal. */
-export const PORTAL_REPO = 'livewithchilichill/nic';
-/** Branch of the portal repository the homepage is published to. */
-export const PORTAL_BRANCH = 'main';
 export const PROJECT_HOMEPAGE_BASE_PATH = '/ccfacts/';
 export const PROJECT_HOMEPAGE_URL = `${PROJECT_HOMEPAGE_ORIGIN}/ccfacts`;
-
-/** Directory inside the portal repository that holds the homepage: its base path. */
-export const PROJECT_HOMEPAGE_DIR = PROJECT_HOMEPAGE_BASE_PATH.replace(/^\/+|\/+$/g, '');
 
 /** Absolute address of a page inside the project homepage (under its base path). */
 export function projectHomepageUrl(relativePath = ''): string {

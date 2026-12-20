@@ -11,7 +11,7 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 
 | 组件 / 仓库 | 本地路径 | 线上目标 | 唯一职责 |
 | --- | --- | --- | --- |
-| **项目仓库**（本仓 `livewithchilichill/ccfacts`，依赖名 `ccfacts`） | `C:\dsh_projects\ccfacts` | GitHub 公开仓；项目主页 `https://nic.livewith.cc/ccfacts`（由本仓 `site/` 构建，发布到 PNIC 门户仓库的 `ccfacts/` 目录） | 唯一内容级 Zod Schema（SSOT）、校验器、静态 API 构建、Infobox 编辑器、命令行 `ccfacts`、实例配置契约。**不持有任何实例的数据、地址与品牌。** |
+| **项目仓库**（本仓 `livewithchilichill/ccfacts`，依赖名 `ccfacts`） | `C:\dsh_projects\ccfacts` | GitHub 公开仓（`main` 为源码；orphan `gh-pages` 分支只存放项目主页的构建产物，页面 canonical 为 `https://nic.livewith.cc/ccfacts`） | 唯一内容级 Zod Schema（SSOT）、校验器、静态 API 构建、Infobox 编辑器、命令行 `ccfacts`、实例配置契约。**不持有任何实例的数据、地址与品牌。** |
 | **实例仓库**（官方实例 `livewithchilichill/opendata`） | `C:\dsh_projects\opendata` | `https://data.livewith.cc`（API、实例主页、`/editor/`） | 实例配置 `ccfacts.config.json`、`data/` 下的 YAML 事实数据源、实例自己的页面与发布、PR 校验与 `repository_dispatch` 落地。以依赖的形式使用本项目。 |
 | **维护桥接 Worker**（独立仓 `ccfacts-maintainer-worker`，可选组件） | `C:\dsh_projects\ccfacts-maintainer-worker` | Cloudflare Worker | 仅代表实例接入的 Dashboard（及其嵌入的编辑器）鉴权，并向**实例仓库**派发 `repository_dispatch` / 查询 PR；不持有内容 Schema，不解密 `_private_sealed`，不服务公开只读流量 |
 
@@ -87,13 +87,14 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 实例消费到的任何改动都要对应一个新标签；破坏契约的改动升主版本。发布由维护者打标签，Agent 不得自行打标签或推送，除非被明确要求。
 
 ### 2.10 构建顺序、产物与地址
-- 项目级地址（仓库、项目主页、门户仓库与分支、文档地址）只在 `src/constants.ts` 定义一次；`site/` 与测试一律引用它。
+- 项目级地址（仓库、项目主页、文档地址）只在 `src/constants.ts` 定义一次；`site/` 与测试一律引用它。
 - `ccfacts build api` 会先清空输出目录（仅保留 `editor/`），因此实例的完整构建顺序固定为「API → 实例自己的页面 → 编辑器」；`ccfacts build editor` 写入 `<out-dir>/editor`。本仓自己的 `pnpm build:editor` 以测试夹具为实例，只用于证明编辑器可构建。
 - 编辑器发布路径由实例配置的 `editorBasePath` 决定，API 构建保留的输出子目录名固定为 `editor`；实例把 `editorBasePath` 改成别的路径时须自行保证构建输出落在该路径下。
 
-### 2.11 项目主页与门户发布
-- `site/` 是项目主页，讲项目本身的原则、架构与审批机制：**以项目为主语**，实例只在「官方实例」一句话（`#official-instance`）里出现，取值全部来自 `OFFICIAL_INSTANCES`，页面源码里不得出现任何实例取值（`tests/site.test.ts` 固化）。它不属于本仓的 Pages 产物：`nic.livewith.cc` 是 PNIC 门户仓库（`livewithchilichill/nic`）的 GitHub Pages 站点，主页以静态文件发布到该仓库的 `ccfacts/` 目录。`site/publish.ts` **严禁替换门户仓库的根目录或触碰其他项目的目录**。
-- `.github/workflows/homepage-deploy.yml` 必须用 `actions/create-github-app-token` 从 `HOMEPAGE_APP_ID` 与 `HOMEPAGE_APP_PRIVATE_KEY` 签发安装令牌再推送：App 令牌能写门户仓库，并且它推的提交会触发门户自己的部署工作流（`GITHUB_TOKEN` 两样都做不到）。密钥缺失时工作流必须失败并由 `site/publish.ts` 打印配置说明，不得静默跳过；推送后必须有验证作业轮询 `https://nic.livewith.cc/ccfacts/`，上线了才算成功。
+### 2.11 项目主页与 `gh-pages` 分支隔离
+- `site/` 是项目主页，讲项目本身的原则、架构与审批机制：**以项目为主语**，实例只在「官方实例」一句话（`#official-instance`）里出现，取值全部来自 `OFFICIAL_INSTANCES`，页面源码里不得出现任何实例取值（`tests/site.test.ts` 固化）。
+- 主页内容与 `main` 完全隔离：构建产物 `dist-site/` 不进 `main`。`site/publish.ts` 把构建输出推到本仓库的 orphan `gh-pages` 分支——每次推送把该分支替换为一个新的根提交，分支里只有 `dist-site/` 的文件，与 `main` 及任何其他分支都没有共同历史。`site/publish.ts` 必须拒绝推送到 `main` / `master` 或非法分支名，内容与分支现有内容相同时不推送。
+- `.github/workflows/homepage-deploy.yml` 使用工作流自带的 `GITHUB_TOKEN`（`permissions: contents: write`）推送，不依赖 GitHub App 或任何 Secret；令牌缺失时 `site/publish.ts` 必须失败并打印说明。**本仓库不启用 GitHub Pages**；以后需要在线访问该分支时，由维护者在 Settings → Pages 选择 `Deploy from a branch` → `gh-pages`（默认地址 `https://livewithchilichill.github.io/ccfacts/`）。若公开地址随之改变，同步 `src/constants.ts` 与依赖标签。
 - `.github/workflows/pr-check.yml` 必须依次执行：Schema 同步断言、`pnpm typecheck`、`pnpm typecheck:editor`、`pnpm test`、`pnpm build:editor`、`pnpm build:site`，以及带 `CCFACTS_TEST_INSTALL_SMOKE=1` 的安装冒烟（打包 → 装进临时实例 → 运行命令行）。
 
 ---
@@ -103,10 +104,10 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 核心源码：`src/schema.ts`、`src/constants.ts`、`src/instance.ts`（实例配置契约，浏览器可用）、`src/instance-config.ts`（读取配置）、`src/paths.ts`、`src/validator.ts`、`src/schemas-export.ts`、`src/build-api.ts`、`src/infobox-spec.ts`、`src/apply-mutation.ts`、`src/editor-build.ts`（Vite JS API）、`src/cli.ts`（命令行）、`src/index.ts`（库入口，依赖 Node.js）
 - 命令行入口：`bin/ccfacts.mjs`
 - 可视化编辑器：`editor/`（Vite + React + TypeScript；结构、握手协议与安全边界见 `editor/README.md`）
-- 项目主页：`site/page.ts`（页面内容与样式）、`site/build.ts`（输出到 `dist-site/`）、`site/publish.ts`（发布到 PNIC 门户仓库）、`site/entry.ts`（命令行入口判断）
+- 项目主页：`site/page.ts`（页面内容与样式）、`site/build.ts`（输出到 `dist-site/`）、`site/publish.ts`（把构建产物推到本仓库 orphan `gh-pages` 分支）、`site/entry.ts`（命令行入口判断）
 - 治理与模板：`GOVERNANCE.md`、`.github/ISSUE_TEMPLATE/property-proposal.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`templates/*.template.yaml`、`schemas/*.schema.json`
 - 工作流：`.github/workflows/pr-check.yml`、`.github/workflows/homepage-deploy.yml`
-- 测试：`tests/ccfacts.test.ts`（校验器、构建、Infobox 声明、模板）、`tests/instance.test.ts`（实例配置契约与编辑器共享模块的浏览器可用性）、`tests/editor.test.ts`（编辑器逻辑与渲染）、`tests/site.test.ts`（项目主页：内容边界、地址、可复现、两套配色的对比度与窄屏布局、门户发布）、`tests/package.test.ts`（打包清单与安装冒烟）；`tests/contrast.ts` 是 WCAG 对比度计算；`tests/fixtures/` 是示例实例配置
+- 测试：`tests/ccfacts.test.ts`（校验器、构建、Infobox 声明、模板）、`tests/instance.test.ts`（实例配置契约与编辑器共享模块的浏览器可用性）、`tests/editor.test.ts`（编辑器逻辑与渲染）、`tests/site.test.ts`（项目主页：内容边界、地址、可复现、两套配色的对比度与窄屏布局、`gh-pages` 分支发布）、`tests/package.test.ts`（打包清单与安装冒烟）；`tests/contrast.ts` 是 WCAG 对比度计算；`tests/fixtures/` 是示例实例配置
 - 必跑校验命令（顺序固定；任何改动后全部通过方可汇报完成）：
   ```bash
   pnpm build:schemas
@@ -123,8 +124,8 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 
 > 接手 Agent 须先核验各仓库的 `git status` 与线上地址，不得把本地已校验假设为已上线。
 
-- 项目仓库与实例仓库在本地都已校验，远端 `livewithchilichill/ccfacts`、`livewithchilichill/opendata` 已建仓。推送、打标签 `v3.0.0` 与下列一次性配置由维护者完成，未完成之前线上地址不可用。
-- 项目主页：`homepage-deploy.yml` 需要密钥 `HOMEPAGE_APP_ID`、`HOMEPAGE_APP_PRIVATE_KEY`（App 只安装到 `livewithchilichill/nic`）；门户仓库的 `tools/stage.mjs` 须把 `ccfacts/` 列入可选目录，否则推送成功也不会上线（验证作业会报错）。
+- 项目仓库 `livewithchilichill/ccfacts`：`main` 已推送，标签 `v3.0.0` 已发布（对应首个提交；其后 main 上的 workflow 修复与发布脚本改动不改变 npm 包内容）。实例仓库 `livewithchilichill/opendata` 的 `main` 已推送，依赖 `github:livewithchilichill/ccfacts#v3.0.0`。
+- 项目主页：`homepage-deploy.yml` 把 `dist-site/` 推到本仓 orphan `gh-pages` 分支，**无需任何 Secret**；本仓不启用 GitHub Pages，`https://nic.livewith.cc/ccfacts` 目前没有部署来源。需要在线访问该分支时，在 `livewithchilichill/ccfacts` 的 Settings → Pages 选择 `Deploy from a branch` → `gh-pages`（默认地址 `https://livewithchilichill.github.io/ccfacts/`）。
 - 实例：`livewithchilichill/opendata` 需开启 Pages（Source: `GitHub Actions`）并绑定 `data.livewith.cc`；`dashboard-dispatch.yml` 需要实例仓库的 `CCFACTS_APP_ID`、`CCFACTS_APP_PRIVATE_KEY`。
 - 许可证：本仓尚无 LICENSE 文件，对外发布为依赖前由维护者决定，Agent 不得代为选择。
 

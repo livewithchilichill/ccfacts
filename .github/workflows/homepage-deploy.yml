@@ -1,18 +1,16 @@
-name: Publish Project Homepage to PNIC
+name: Publish Project Homepage (gh-pages branch)
 
-# https://nic.livewith.cc/ccfacts/ is served by the PNIC portal, a GitHub Pages
-# site that the portal repository's own workflow builds from its files. This
-# workflow builds `site/` and syncs the output into the `ccfacts/` directory of
-# that repository; the portal's next build takes the page live.
+# The project homepage is build output, not source: it lives in this
+# repository's orphan `gh-pages` branch, completely isolated from `main` (and
+# from every other branch). This workflow builds `site/` and replaces that
+# branch with one root commit that holds only the files of `dist-site/`.
 #
-# One-time setup in this repository (Settings → Secrets and variables → Actions):
-#   Secret  HOMEPAGE_APP_ID           the App ID of a GitHub App
-#   Secret  HOMEPAGE_APP_PRIVATE_KEY  that App's private key (.pem)
-# Create the App with the Contents: read and write permission and install it on
-# the portal repository (livewithchilichill/nic) only.
+# It pushes with the workflow's own GITHUB_TOKEN (`permissions: contents:
+# write`) — no GitHub App to create, no secret to configure.
 #
-# Until both secrets are set, every run fails and prints these instructions.
-# That is on purpose: a homepage that silently stops publishing is worse.
+# GitHub Pages is not switched on by this repository. To serve the branch
+# later, set Settings → Pages → Source: Deploy from a branch → `gh-pages`
+# (the default address would then be https://livewithchilichill.github.io/ccfacts/).
 
 on:
   push:
@@ -27,7 +25,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: homepage
@@ -59,56 +57,9 @@ jobs:
           pnpm build:site
           test -f dist-site/index.html
 
-      # `secrets` cannot be read in an `if:` directly; hand them to a step that
-      # reports whether the App is configured. Unset → the token step is skipped,
-      # and publishing fails with instructions (never a silent skip).
-      - name: Check homepage publish configuration
-        id: portal-config
+      - name: Publish to the gh-pages branch
         env:
-          HOMEPAGE_APP_ID: ${{ secrets.HOMEPAGE_APP_ID }}
-          HOMEPAGE_APP_PRIVATE_KEY: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
-        run: |
-          if [ -n "$HOMEPAGE_APP_ID" ] && [ -n "$HOMEPAGE_APP_PRIVATE_KEY" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Mint GitHub App installation token
-        id: app-token
-        if: steps.portal-config.outputs.configured == 'true'
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.HOMEPAGE_APP_ID }}
-          private-key: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
-          owner: livewithchilichill
-          repositories: nic
-
-      # An App token, never GITHUB_TOKEN: it can write another repository, and the
-      # push it makes starts the portal's own deploy workflow.
-      - name: Publish to the PNIC portal
-        env:
-          PORTAL_TOKEN: ${{ steps.app-token.outputs.token }}
-          PORTAL_SOURCE_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
         run: pnpm exec tsx site/publish.ts
-
-  verify:
-    # Pushed is not published: the portal has to build and deploy the directory.
-    needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Wait for the portal to serve the homepage
-        run: |
-          url="https://nic.livewith.cc/ccfacts/"
-          code="000"
-          for attempt in $(seq 1 40); do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' "$url" || true)
-            if [ "$code" = "200" ]; then
-              echo "Live after $((attempt * 15)) seconds: $url"
-              exit 0
-            fi
-            sleep 15
-          done
-          echo "::error::$url still answers HTTP $code after 10 minutes. Check that the portal repository picked up the pushed ccfacts/ directory."
-          exit 1
