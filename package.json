@@ -8,6 +8,7 @@
     "url": "git+https://github.com/livewithchilichill/ccfacts.git"
   },
   "bugs": "https://github.com/livewithchilichill/ccfacts/issues",
+  "license": "MIT",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },

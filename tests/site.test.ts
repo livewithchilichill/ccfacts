@@ -217,11 +217,22 @@ describe('project homepage (site/)', () => {
 
   it('keeps README.md and AGENTS.md on the same attribution wording', async () => {
     const repositoryRoot = path.dirname(DEFAULT_SITE_OUT_DIR);
+    // A bare URL followed by full-width punctuation gets the punctuation glued into its
+    // href on GitHub, so the statements link the URLs explicitly: [url](url). Visible text
+    // is the constants' wording, character for character.
+    const wording = (markdown: string): string => markdown.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1');
 
     for (const file of ['README.md', 'AGENTS.md']) {
       const markdown = await fs.readFile(path.join(repositoryRoot, file), 'utf8');
-      expect(markdown, file).toContain(ATTRIBUTION_ZH);
-      expect(markdown, file).toContain(NON_AFFILIATION_ZH);
+      expect(wording(markdown), file).toContain(ATTRIBUTION_ZH);
+      expect(wording(markdown), file).toContain(NON_AFFILIATION_ZH);
+      // Explicit links keep the hrefs ending at the URL, with the punctuation outside
+      for (const [url, trailing] of [['https://nic.livewith.cc', '。'], ['https://www.chilichill-music.com', '）']] as const) {
+        expect(markdown, `${file}: ${url}`).toContain(`[${url}](${url})${trailing}`);
+      }
+      // No bare URL may sit against full-width punctuation anywhere in the document
+      // (URLs inside inline code or markdown links are not auto-linked, so they are fine)
+      expect(markdown, file).not.toMatch(/https?:\/\/[^\s<>)"'\]`]*[\u3000-\u303f\uff00-\uffef]/);
     }
 
     const readme = await fs.readFile(path.join(repositoryRoot, 'README.md'), 'utf8');

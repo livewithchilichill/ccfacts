@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { REPO_URL } from '../src/constants.js';
+import { COPYRIGHT_LINES, REPO_URL } from '../src/constants.js';
 
 /**
  * What an instance receives when it installs `ccfacts`. The manifest decides
@@ -73,6 +73,18 @@ describe('package manifest', () => {
     expect([...manifest.files].sort()).toEqual(['bin', 'editor', 'src', 'templates']);
   });
 
+  it('is released under the MIT licence: package.json, LICENSE file and copyright holders agree', async () => {
+    expect(manifest.license).toBe('MIT');
+    const licence = await fs.readFile(path.join(ROOT, 'LICENSE'), 'utf8');
+    expect(licence.startsWith('MIT License\n')).toBe(true);
+    expect(licence).toContain('Permission is hereby granted, free of charge');
+    for (const line of COPYRIGHT_LINES) {
+      expect(licence).toContain(line.replace('©', '(c)'));
+    }
+    // The README points at the licence file
+    expect(await fs.readFile(path.join(ROOT, 'README.md'), 'utf8')).toContain('[MIT 许可证](./LICENSE)');
+  });
+
   it('declares everything the command line and the editor need at run time as dependencies', async () => {
     const runtime = new Set<string>();
     const sources = path.join(ROOT, 'src');
@@ -114,6 +126,7 @@ describe('packed tarball', () => {
       for (const entry of [
         'package.json',
         'README.md',
+        'LICENSE',
         'bin/ccfacts.mjs',
         'src/index.ts',
         'src/cli.ts',

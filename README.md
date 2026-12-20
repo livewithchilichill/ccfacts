@@ -179,13 +179,19 @@ pnpm dev:editor      # 本地开发编辑器
 
 ---
 
+## 许可证
+
+本仓库的代码、模板与文档以 [MIT 许可证](./LICENSE) 发布，你可以自由使用、修改、再分发，只需保留版权声明与许可声明。第三方依赖遵循各自的许可证；「ChiliChill」等名称、标识与社区概念不在本许可证的授权范围内，见下节声明。
+
+---
+
 ## 归属与声明
 
 Copyright © 2026 zukunftsholz<br>
 Copyright © 2026 Contributors to PNIC / Live with ChiliChill Network
 
-- 本项目由 zukunftsholz 代表厚嘴唇星网络信息中心（PNIC）与 Live with ChiliChill 网群维护，简称 PNIC & Lw/CC，门户 https://nic.livewith.cc。
-- 这是一个独立的非商业乐迷社区项目，与独立双人音乐组合 ChiliChill（YuH 与 CuSummer，官网 https://www.chilichill-music.com）及其合作方没有隶属、赞助或官方背书关系。
+- 本项目由 zukunftsholz 代表厚嘴唇星网络信息中心（PNIC）与 Live with ChiliChill 网群维护，简称 PNIC & Lw/CC，门户 [https://nic.livewith.cc](https://nic.livewith.cc)。
+- 这是一个独立的非商业乐迷社区项目，与独立双人音乐组合 ChiliChill（YuH 与 CuSummer，官网 [https://www.chilichill-music.com](https://www.chilichill-music.com)）及其合作方没有隶属、赞助或官方背书关系。
 - “ChiliChill”名称、音乐作品、视觉标识、巡演与演出记录以及“厚嘴唇星人”等社区概念的相关权利归 ChiliChill 与原权利人所有。本仓对这些内容的引用仅限于非商业前提下的合理使用（指示性提及与乐迷资料整理）；任何商业复用或无关部署均须移除相关名称、标识与引用。
 
 以上与 [`livewithchilichill/project-60`](https://github.com/livewithchilichill/project-60)、[`livewithchilichill/hengshan-park`](https://github.com/livewithchilichill/hengshan-park) 的 README 及其 `THIRD_PARTY_NOTICES.md` 使用同一口径；原文以 `src/constants.ts` 为准，测试保证本文件、`AGENTS.md` 与项目主页不偏离。

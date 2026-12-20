@@ -21,8 +21,8 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 
 归属与声明沿用网群既有口径，与 `livewithchilichill/project-60`、`livewithchilichill/hengshan-park` 的 README 及 `THIRD_PARTY_NOTICES.md` 逐字一致。原文以 `src/constants.ts` 的 `ATTRIBUTION_ZH`、`NON_AFFILIATION_ZH`、`BRAND_RIGHTS_ZH`、`COPYRIGHT_LINES` 为准，测试校验 `README.md`、本文件与项目主页不得偏离；要改措辞只改常量，不要只改某一处文档：
 
-- 本项目由 zukunftsholz 代表厚嘴唇星网络信息中心（PNIC）与 Live with ChiliChill 网群维护，简称 PNIC & Lw/CC，门户 https://nic.livewith.cc。
-- 这是一个独立的非商业乐迷社区项目，与独立双人音乐组合 ChiliChill（YuH 与 CuSummer，官网 https://www.chilichill-music.com）及其合作方没有隶属、赞助或官方背书关系。
+- 本项目由 zukunftsholz 代表厚嘴唇星网络信息中心（PNIC）与 Live with ChiliChill 网群维护，简称 PNIC & Lw/CC，门户 [https://nic.livewith.cc](https://nic.livewith.cc)。
+- 这是一个独立的非商业乐迷社区项目，与独立双人音乐组合 ChiliChill（YuH 与 CuSummer，官网 [https://www.chilichill-music.com](https://www.chilichill-music.com)）及其合作方没有隶属、赞助或官方背书关系。
 
 ---
 
@@ -128,7 +128,7 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 项目仓库 `livewithchilichill/ccfacts`：`main` 已推送，标签 `v3.0.0` 已发布（对应首个提交；其后 main 上的 workflow 修复与发布脚本改动不改变 npm 包内容）。实例仓库 `livewithchilichill/opendata` 的 `main` 已推送，依赖 `github:livewithchilichill/ccfacts#v3.0.0`。门户仓库 `livewithchilichill/nic` 的 `tools/stage.mjs` 已把 `ccfacts/` 列为可选目录。
 - 项目主页：`homepage-deploy.yml` 的 `gh-pages` 作业无需任何 Secret；`portal` 作业需要本仓库密钥 `HOMEPAGE_APP_ID`、`HOMEPAGE_APP_PRIVATE_KEY`（App 只安装到 `livewithchilichill/nic`），未配置之前 `nic` 里不会有 `ccfacts/`，`https://nic.livewith.cc/ccfacts/` 也未上线。
 - 实例：`livewithchilichill/opendata` 需开启 Pages（Source: `GitHub Actions`）并绑定 `data.livewith.cc`；`dashboard-dispatch.yml` 需要实例仓库的 `CCFACTS_APP_ID`、`CCFACTS_APP_PRIVATE_KEY`。
-- 许可证：本仓尚无 LICENSE 文件，对外发布为依赖前由维护者决定，Agent 不得代为选择。
+- 许可证：本仓代码、模板与文档以 MIT 发布（仓库根目录 `LICENSE`；`package.json` 的 `license` 为 `MIT`），`LICENSE` 随打包产物发布，不得从产物中移除。更改或另选许可证须由维护者明确决定。
 
 ---
 
