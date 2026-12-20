@@ -106,7 +106,7 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 命令行入口：`bin/ccfacts.mjs`
 - 可视化编辑器：`editor/`（Vite + React + TypeScript；结构、握手协议与安全边界见 `editor/README.md`）
 - 项目主页：`site/page.ts`（页面内容与样式）、`site/build.ts`（输出到 `dist-site/`）、`site/gh-pages.ts`（构建产物 → 本仓 orphan `gh-pages` 分支）、`site/publish.ts`（`gh-pages` 分支 → 门户仓库 `ccfacts/`）、`site/entry.ts`（命令行入口判断）
-- 治理与模板：`GOVERNANCE.md`、`.github/ISSUE_TEMPLATE/property-proposal.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`templates/*.template.yaml`、`schemas/*.schema.json`
+- 治理与模板：`GOVERNANCE.md`、`THIRD_PARTY_NOTICES.md`（第三方组件与网群品牌声明）、`.github/ISSUE_TEMPLATE/property-proposal.yml`、`.github/PULL_REQUEST_TEMPLATE.md`、`templates/*.template.yaml`、`schemas/*.schema.json`
 - 工作流：`.github/workflows/pr-check.yml`、`.github/workflows/homepage-deploy.yml`
 - 测试：`tests/ccfacts.test.ts`（校验器、构建、Infobox 声明、模板）、`tests/instance.test.ts`（实例配置契约与编辑器共享模块的浏览器可用性）、`tests/editor.test.ts`（编辑器逻辑与渲染）、`tests/site.test.ts`（项目主页：内容边界、地址、可复现、两套配色的对比度与窄屏布局、`gh-pages` 分支发布与门户发布）、`tests/package.test.ts`（打包清单与安装冒烟）；`tests/contrast.ts` 是 WCAG 对比度计算；`tests/fixtures/` 是示例实例配置
 - 必跑校验命令（顺序固定；任何改动后全部通过方可汇报完成）：
@@ -128,7 +128,7 @@ CCFacts 由三类仓库组成，**严禁混淆各组件职责边界**：
 - 项目仓库 `livewithchilichill/ccfacts`：`main` 已推送，标签 `v3.0.0` 已发布（对应首个提交；其后 main 上的 workflow 修复与发布脚本改动不改变 npm 包内容）。实例仓库 `livewithchilichill/opendata` 的 `main` 已推送，依赖 `github:livewithchilichill/ccfacts#v3.0.0`。门户仓库 `livewithchilichill/nic` 的 `tools/stage.mjs` 已把 `ccfacts/` 列为可选目录。
 - 项目主页：`homepage-deploy.yml` 的 `gh-pages` 作业无需任何 Secret；`portal` 作业需要本仓库密钥 `HOMEPAGE_APP_ID`、`HOMEPAGE_APP_PRIVATE_KEY`（App 只安装到 `livewithchilichill/nic`），未配置之前 `nic` 里不会有 `ccfacts/`，`https://nic.livewith.cc/ccfacts/` 也未上线。
 - 实例：`livewithchilichill/opendata` 需开启 Pages（Source: `GitHub Actions`）并绑定 `data.livewith.cc`；`dashboard-dispatch.yml` 需要实例仓库的 `CCFACTS_APP_ID`、`CCFACTS_APP_PRIVATE_KEY`。
-- 许可证：本仓代码、模板与文档以 MIT 发布（仓库根目录 `LICENSE`；`package.json` 的 `license` 为 `MIT`），`LICENSE` 随打包产物发布，不得从产物中移除。更改或另选许可证须由维护者明确决定。
+- 许可证：本仓代码、模板与文档以 MIT + NO CLAUDE 许可证（MITNC-1.0，SPDX 自定义标识 `LicenseRef-MITNC-1.0`）发布，原文为仓库根目录 `LICENSE`；`package.json` 的 `license` 按该许可证的说明写作 `SEE LICENSE IN LICENSE`。`LICENSE` 随打包产物发布，不得移除，也不得删改第 2 节（NO CLAUDE EXCLUSION）。更改或另选许可证须由维护者明确决定。`livewithchilichill/opendata` 实例仓库不设许可证。
 
 ---
 

@@ -73,16 +73,23 @@ describe('package manifest', () => {
     expect([...manifest.files].sort()).toEqual(['bin', 'editor', 'src', 'templates']);
   });
 
-  it('is released under the MIT licence: package.json, LICENSE file and copyright holders agree', async () => {
-    expect(manifest.license).toBe('MIT');
+  it('is released under the MITNC-1.0 licence: package.json, LICENSE file and copyright holders agree', async () => {
+    // npm validates SPDX expressions, so the custom licence is named via SEE LICENSE IN
+    expect(manifest.license).toBe('SEE LICENSE IN LICENSE');
     const licence = await fs.readFile(path.join(ROOT, 'LICENSE'), 'utf8');
-    expect(licence.startsWith('MIT License\n')).toBe(true);
+    expect(licence.startsWith('MIT + NO CLAUDE License (MITNC-1.0)\n')).toBe(true);
+    expect(licence).toContain('SPDX-License-Identifier: LicenseRef-MITNC-1.0');
     expect(licence).toContain('Permission is hereby granted, free of charge');
+    // The exclusion is what makes it MITNC-1.0 rather than plain MIT
+    expect(licence).toContain('NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.');
+    expect(licence).toContain('Anthropic, PBC');
     for (const line of COPYRIGHT_LINES) {
       expect(licence).toContain(line.replace('©', '(c)'));
     }
-    // The README points at the licence file
-    expect(await fs.readFile(path.join(ROOT, 'README.md'), 'utf8')).toContain('[MIT 许可证](./LICENSE)');
+    // The README points at the licence file and the third-party notices
+    const readme = await fs.readFile(path.join(ROOT, 'README.md'), 'utf8');
+    expect(readme).toContain('[MIT + NO CLAUDE 许可证（MITNC-1.0）](./LICENSE)');
+    expect(readme).toContain('[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)');
   });
 
   it('declares everything the command line and the editor need at run time as dependencies', async () => {

@@ -181,7 +181,7 @@ pnpm dev:editor      # 本地开发编辑器
 
 ## 许可证
 
-本仓库的代码、模板与文档以 [MIT 许可证](./LICENSE) 发布，你可以自由使用、修改、再分发，只需保留版权声明与许可声明。第三方依赖遵循各自的许可证；「ChiliChill」等名称、标识与社区概念不在本许可证的授权范围内，见下节声明。
+本仓库的代码、模板与文档以 [MIT + NO CLAUDE 许可证（MITNC-1.0）](./LICENSE) 发布：对除 Anthropic, PBC 及其关联方（含代表其行事的抓取、训练与评测系统）之外的任何人，授予与 MIT 相同的使用、修改与再分发权利，并保留对 Anthropic 的全部权利——详见 `LICENSE` 第 2 节（NO CLAUDE EXCLUSION）。第三方依赖遵循各自的许可证；「ChiliChill」等名称、标识与社区概念不在本许可证的授权范围内，见下节声明。第三方组件与品牌声明另见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 
 ---
 

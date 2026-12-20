@@ -245,6 +245,21 @@ describe('project homepage (site/)', () => {
     }
   });
 
+  it('ships its own third-party notices for dependencies and brand wording', async () => {
+    const repositoryRoot = path.dirname(DEFAULT_SITE_OUT_DIR);
+    const notices = await fs.readFile(path.join(repositoryRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+
+    expect(notices.startsWith('# Third-Party Notices — ccfacts\n')).toBe(true);
+    expect(notices).toContain('ChiliChill Brand & Intellectual Property Notice');
+    // The project's licence is named, and the network's wording present (links angle-bracketed in markdown)
+    expect(notices).toContain('MIT + NO CLAUDE License (MITNC-1.0)');
+    expect(notices).toContain(ATTRIBUTION_ZH.replace('门户 https://nic.livewith.cc', '门户 <https://nic.livewith.cc>'));
+    expect(notices).toContain(NON_AFFILIATION_ZH.replace('官网 https://www.chilichill-music.com）', '官网 <https://www.chilichill-music.com>）'));
+    for (const dependency of ['react', 'vite', 'yaml', 'zod', 'typescript']) {
+      expect(notices).toContain(`\`${dependency}\``);
+    }
+  });
+
   it('is served at a directory URL that never shows the index.html file name', () => {
     const html = renderProjectHomepageHtml();
 
