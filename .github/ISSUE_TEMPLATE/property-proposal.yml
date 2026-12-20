@@ -1,0 +1,104 @@
+name: 属性 / Schema 提案 (Property Proposal)
+description: 提议为 src/schema.ts 新增、修改或废弃字段、枚举值或校验规则。请先阅读 GOVERNANCE.md 第 1 节。
+title: "[Property] "
+labels: ["schema-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你为 CCFacts 的数据契约提出改进。
+
+        Schema 是所有下游共同依赖的契约，**请勿直接提 PR**：先在此讨论，提案被接受后再实施。
+        流程与裁定规则见仓库根目录的 [GOVERNANCE.md](https://github.com/livewithchilichill/ccfacts/blob/main/GOVERNANCE.md) 第 1 节。
+
+  - type: input
+    id: property
+    attributes:
+      label: 字段 / 属性名
+      description: 建议的 snake_case 字段名；若是枚举或校验规则变更，请填写受影响的字段名。
+      placeholder: "例如: arranger"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 影响的条目类型
+      options:
+        - work
+        - concert
+        - event
+        - character
+        - glossary
+        - 所有类型
+    validations:
+      required: true
+
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: 变更类型
+      description: 破坏性变更需要附存量数据迁移方案或废弃期计划，见 GOVERNANCE.md §1.2。
+      options:
+        - 新增可选字段（向后兼容）
+        - 新增枚举值（向后兼容）
+        - 新增必填字段（破坏性）
+        - 收紧校验规则（破坏性）
+        - 重命名 / 删除字段或枚举值（破坏性，需废弃期）
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 动机
+      description: 这个字段解决什么问题？现有字段为什么不够用？
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: 数据示例
+      description: 一段符合提议的 YAML 示例，最好取自真实条目。
+      render: yaml
+      placeholder: |
+        id: example-song
+        kind: work
+        # ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 依据
+      description: 说明该信息有稳定、可查证的来源，以及大约有多少存量条目会用到它。
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 兼容性影响
+      description: 对现有下游（例如地图消费端、静态 API 调用方）的影响；若为破坏性变更，请给出迁移或废弃期方案。
+      render: markdown
+
+  - type: textarea
+    id: infobox
+    attributes:
+      label: Infobox 投影
+      description: 该字段是否应投影到 Infobox？建议的中文标签、widget 类型（text / select / fuzzy-date / …）。
+      render: markdown
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已阅读 GOVERNANCE.md 第 1 节，理解提案被接受后才会实施。
+          required: true
+        - label: 该提案不涉及公开置信度字段，也不把下游项目的业务逻辑带入 CCFacts Schema。
+          required: true

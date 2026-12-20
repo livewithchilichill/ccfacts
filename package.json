@@ -1,0 +1,56 @@
+{
+  "name": "ccfacts",
+  "version": "3.0.0",
+  "description": "Structured facts in YAML with a single content schema, built into a static JSON API and an Infobox editor. A data instance installs it as a dependency and runs the ccfacts command line.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/livewithchilichill/ccfacts.git"
+  },
+  "bugs": "https://github.com/livewithchilichill/ccfacts/issues",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "bin": {
+    "ccfacts": "./bin/ccfacts.mjs"
+  },
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./constants": "./src/constants.ts",
+    "./instance": "./src/instance.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "editor",
+    "templates"
+  ],
+  "scripts": {
+    "build:schemas": "tsx src/cli.ts build schemas",
+    "build:editor": "tsx src/cli.ts build editor --config tests/fixtures/instance.config.json",
+    "build:site": "tsx site/build.ts",
+    "dev:editor": "tsx src/cli.ts dev editor --config tests/fixtures/instance.config.json",
+    "typecheck": "tsc --noEmit",
+    "typecheck:editor": "tsc --noEmit -p editor/tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.19.3",
+    "vite": "^7.3.8",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.2",
+    "zod-to-json-schema": "^3.24.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}

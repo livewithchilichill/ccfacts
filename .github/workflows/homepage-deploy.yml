@@ -1,0 +1,100 @@
+name: Publish Project Homepage to PNIC
+
+# https://nic.livewith.cc/ccfacts/ is served by the PNIC portal, a GitHub Pages
+# site that the portal repository's own workflow builds from its files. This
+# workflow builds `site/` and syncs the output into the `ccfacts/` directory of
+# that repository; the portal's next build takes the page live.
+#
+# One-time setup in this repository (Settings → Secrets and variables → Actions):
+#   Secret  HOMEPAGE_APP_ID           the App ID of a GitHub App
+#   Secret  HOMEPAGE_APP_PRIVATE_KEY  that App's private key (.pem)
+# Create the App with the Contents: read and write permission and install it on
+# the portal repository (livewithchilichill/nic) only.
+#
+# Until both secrets are set, every run fails and prints these instructions.
+# That is on purpose: a homepage that silently stops publishing is worse.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "src/constants.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/homepage-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homepage
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build project homepage
+        run: |
+          pnpm build:site
+          test -f dist-site/index.html
+
+      - name: Mint GitHub App installation token
+        id: app-token
+        # Skipped while the App is not configured; publishing then fails and says what to set
+        if: ${{ secrets.HOMEPAGE_APP_ID != '' && secrets.HOMEPAGE_APP_PRIVATE_KEY != '' }}
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.HOMEPAGE_APP_ID }}
+          private-key: ${{ secrets.HOMEPAGE_APP_PRIVATE_KEY }}
+          owner: livewithchilichill
+          repositories: nic
+
+      # An App token, never GITHUB_TOKEN: it can write another repository, and the
+      # push it makes starts the portal's own deploy workflow.
+      - name: Publish to the PNIC portal
+        env:
+          PORTAL_TOKEN: ${{ steps.app-token.outputs.token }}
+          PORTAL_SOURCE_SHA: ${{ github.sha }}
+        run: pnpm exec tsx site/publish.ts
+
+  verify:
+    # Pushed is not published: the portal has to build and deploy the directory.
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wait for the portal to serve the homepage
+        run: |
+          url="https://nic.livewith.cc/ccfacts/"
+          code="000"
+          for attempt in $(seq 1 40); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "$url" || true)
+            if [ "$code" = "200" ]; then
+              echo "Live after $((attempt * 15)) seconds: $url"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$url still answers HTTP $code after 10 minutes. Check that the portal repository picked up the pushed ccfacts/ directory."
+          exit 1

@@ -1,0 +1,56 @@
+# 放置路径必须严格为三级架构:
+# data/events/concerts/<region>/<city>/<id>.yaml
+# 其中中国大陆与港澳台地区统一归入 china/ 目录 (region_code: CN)
+id: 2025-shanghai-tour-stop
+kind: concert
+concert_type: tour_stop # solo_live | tour_stop | festival | fan_meeting | online_live | guest_appearance | other
+status: completed # completed | announced | cancelled
+title: "2025 巡演上海站"
+tour_name: "巡演主题名称"
+# series: night
+date: "2025-08-15"
+# end_date: "2025-08-15"
+# event_day: 1
+# stage: "主舞台"
+city_id: shanghai
+location:
+  region_code: "CN"
+  region_name: "中国"
+  city_name: "上海"
+  venue: "演出场地名称"
+# venue_coordinates: # 仅在明确查实具体场馆坐标时填写；城市中心锚点由消费端自行映射
+#   lat: 31.22222
+#   lng: 121.45806
+lineup:
+  - "演出者名称"
+setlist:
+  - order: 1
+    title: "曲目名称"
+    # work_id: example-song-slug
+    # note: "安可曲目"
+summary: "客观演出信息概述。"
+tags:
+  - live
+sources:
+  # id（可选）: 来源的稳定标识（kebab-case），供下方 field_sources 按字段引用
+  - id: official-announcement
+    label: "官方开票 / 官宣链接"
+    url: "https://example.com/official-announcement"
+# 字段级引用（可选）: 把具体字段绑定到 sources[].id；引用未声明的 id 会被校验拒绝 (BROKEN_SOURCE_REF)
+# field_sources:
+#   date: [official-announcement]
+#   location: [official-announcement]
+# 讨论链接（可选）: 本条目的 GitHub Issue / Discussion（Item Talk）
+# discussion_url: "https://github.com/<owner>/<instance>/issues/1"
+# 修订记录（可选）: 每次修正已合入的事实追加一条（例如 status 改为 cancelled 并填写 withdrawn_reason）
+# revisions:
+#   - date: "2025-08-01"
+#     field: status
+#     previous_value: "announced"
+#     reason: "主办方公告取消"
+# 非公开备注（预留，可选）: 严禁提交明文 `_private`（校验器直接拒绝）；仅允许 JWE / age 加密后的单行密文，
+# 构建公开 API 时整块剥离，仓库中只保留密文。详见 GOVERNANCE.md 第 4 节
+# _private_sealed:
+#   format: jwe # jwe | age
+#   kid: "maintainer-2026"
+#   ciphertext: "eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIn0..."

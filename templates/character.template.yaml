@@ -1,0 +1,35 @@
+# 放置路径示例: data/characters/main/<id>.yaml
+id: example-character
+kind: character
+name: "角色名称"
+aliases:
+  - "昵称 / 别称"
+first_appearance_date: "2022-01-01"
+# first_appearance_work_id: example-song-slug
+related_works: []
+traits:
+  设定来源: "MV / 官方设定图"
+summary: "基于官方公开素材与可考据来源的角色事实描述。"
+sources:
+  # id（可选）: 来源的稳定标识（kebab-case），供下方 field_sources 按字段引用
+  - id: official-lore
+    label: "官方设定说明"
+    url: "https://example.com/character-lore"
+# 字段级引用（可选）: 把具体字段绑定到 sources[].id；引用未声明的 id 会被校验拒绝 (BROKEN_SOURCE_REF)
+# field_sources:
+#   first_appearance_date: [official-lore]
+#   traits: [official-lore]
+# 讨论链接（可选）: 本条目的 GitHub Issue / Discussion（Item Talk）
+# discussion_url: "https://github.com/<owner>/<instance>/issues/1"
+# 修订记录（可选）: 每次修正已合入的事实追加一条；公开 API 保留，不投影到 Infobox
+# revisions:
+#   - date: "2024-06-01"
+#     field: name
+#     previous_value: "旧译名"
+#     reason: "官方公布正式中文名"
+# 非公开备注（预留，可选）: 严禁提交明文 `_private`（校验器直接拒绝）；仅允许 JWE / age 加密后的单行密文，
+# 构建公开 API 时整块剥离，仓库中只保留密文。详见 GOVERNANCE.md 第 4 节
+# _private_sealed:
+#   format: age # jwe | age
+#   kid: "age1maintainers"
+#   ciphertext: "AGE-SECRET-BOX-1..."

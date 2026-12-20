@@ -1,0 +1,35 @@
+# 放置路径示例: data/events/timeline/2024/<id>.yaml
+id: 2024-example-collab
+kind: event
+event_type: collaboration # collaboration | activity | announcement | milestone | livestream | merchandise | award | other
+status: completed # completed | announced | cancelled
+title: "活动 / 联动 / 大事记标题"
+date: "2024-10-01"
+# end_date: "2024-10-07"
+partners:
+  - "合作方名称"
+related_works: []
+related_characters: []
+summary: "客观事实描述。"
+sources:
+  # id（可选）: 来源的稳定标识（kebab-case），供下方 field_sources 按字段引用
+  - id: official-announcement
+    label: "官方公告"
+    url: "https://example.com/announcement"
+# 字段级引用（可选）: 把具体字段绑定到 sources[].id；引用未声明的 id 会被校验拒绝 (BROKEN_SOURCE_REF)
+# field_sources:
+#   date: [official-announcement]
+# 讨论链接（可选）: 本条目的 GitHub Issue / Discussion（Item Talk）
+# discussion_url: "https://github.com/<owner>/<instance>/issues/1"
+# 修订记录（可选）: 每次修正已合入的事实追加一条；公开 API 保留，不投影到 Infobox
+# revisions:
+#   - date: "2024-10-02"
+#     field: end_date
+#     previous_value: "2024-10-07"
+#     reason: "官方延长活动至 10 月 9 日"
+# 非公开备注（预留，可选）: 严禁提交明文 `_private`（校验器直接拒绝）；仅允许 JWE / age 加密后的单行密文，
+# 构建公开 API 时整块剥离，仓库中只保留密文。详见 GOVERNANCE.md 第 4 节
+# _private_sealed:
+#   format: age # jwe | age
+#   kid: "age1maintainers"
+#   ciphertext: "AGE-SECRET-BOX-1..."

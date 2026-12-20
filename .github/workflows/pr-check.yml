@@ -1,0 +1,58 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: JSON Schemas are in step with the content schema
+        # `src/schema.ts` is the single source; a stale `schemas/` must not be merged
+        run: |
+          pnpm build:schemas
+          git diff --exit-code -- schemas
+
+      - name: Typecheck & unit tests
+        run: |
+          pnpm typecheck
+          pnpm typecheck:editor
+          pnpm test
+
+      - name: Build the Infobox editor and the project homepage
+        # The editor is built for the example instance of tests/fixtures/, which is
+        # all the project has: it holds no instance of its own.
+        run: |
+          pnpm build:editor
+          pnpm build:site
+          test -f dist/editor/index.html
+          grep -q '/editor/assets/' dist/editor/index.html
+          test -f dist-site/index.html
+
+      - name: Install smoke: pack the project and run it from a scratch instance
+        # What an instance receives. `CCFACTS_TEST_INSTALL_SMOKE` switches on the test
+        # that installs the tarball elsewhere and runs the `ccfacts` command line there.
+        env:
+          CCFACTS_TEST_INSTALL_SMOKE: '1'
+        run: pnpm exec vitest run tests/package.test.ts

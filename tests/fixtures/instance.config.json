@@ -1,0 +1,11 @@
+{
+  "name": "Example Facts",
+  "repository": "example/facts",
+  "dataOrigin": "https://facts.example.org",
+  "editorBasePath": "/editor/",
+  "dashboardOrigin": "https://dashboard.example.org",
+  "api": {
+    "name": "Example Facts Static API",
+    "description": "A demonstration deployment of CCFacts, used by the tests of the project."
+  }
+}
