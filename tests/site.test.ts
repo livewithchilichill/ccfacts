@@ -86,6 +86,33 @@ describe('project homepage (site/)', () => {
     expect(await fs.readdir(outDir)).toEqual(['index.html']);
   });
 
+  it('emits project-centric SEO and sharing metadata without external assets or instance details', () => {
+    const html = renderProjectHomepageHtml();
+    const head = html.slice(html.indexOf('<head>'), html.indexOf('</head>'));
+    const metaContent = (attr: 'name' | 'property', key: string): string | undefined =>
+      head.match(new RegExp(`<meta\\s+${attr}="${key}"\\s+content="([^"]*)"`))?.[1];
+
+    const description = metaContent('name', 'description');
+    expect(description).toBeTruthy();
+    expect(metaContent('name', 'robots')).toBe('index, follow');
+    expect(metaContent('property', 'og:type')).toBe('website');
+    expect(metaContent('property', 'og:site_name')).toBe('CCFacts');
+    expect(metaContent('property', 'og:title')).toBe('CCFacts · 开放事实仓库');
+    expect(metaContent('property', 'og:description')).toBe(description);
+    expect(metaContent('property', 'og:url')).toBe(projectHomepageUrl());
+    expect(metaContent('property', 'og:locale')).toBe('zh_CN');
+    expect(metaContent('name', 'twitter:card')).toBe('summary');
+    expect(metaContent('name', 'twitter:title')).toBe('CCFacts · 开放事实仓库');
+    expect(metaContent('name', 'twitter:description')).toBe(description);
+    expect(head).not.toMatch(/(?:og|twitter):image\b/i);
+    expect(head).not.toMatch(/index\.html/i);
+
+    const allMetaContents = [...head.matchAll(/<meta\b[^>]*\bcontent="([^"]*)"/g)].map((match) => visibleText(match[1])).join(' ');
+    for (const token of [OFFICIAL.name, ...OFFICIAL.name.split(/\s+/), /chilichill/i, /live with/i, '网群', 'Lw/CC', 'PNIC', '厚嘴唇', '第一站', '乐迷', 'OpenData']) {
+      expect(allMetaContents, String(token)).not.toMatch(token);
+    }
+  });
+
   it('is byte-for-byte reproducible', () => {
     expect(renderProjectHomepageHtml()).toBe(renderProjectHomepageHtml());
   });

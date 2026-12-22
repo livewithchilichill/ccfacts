@@ -29,8 +29,10 @@ import {
  * external assets, no timestamps: the output is byte-for-byte reproducible.
  */
 
+const SITE_NAME = 'CCFacts';
 const TITLE = 'CCFacts · 开放事实仓库';
-const DESCRIPTION = `CCFacts 是面向粉丝社区与下游项目的开放事实仓库：结构化 YAML、静态只读 API、可视化 Infobox 编辑器，Merge 即确定事实。${OFFICIAL_INSTANCES.map((instance) => `官方实例 ${instance.name} 服务于${instance.audience}。`).join('')}`;
+const DESCRIPTION =
+  'CCFacts 是一套面向粉丝社区与下游项目的开放事实仓库工具：结构化 YAML 事实、单一内容 Schema、静态只读 JSON API 与可视化 Infobox 编辑器，Merge 即确定事实。';
 
 interface Principle {
   title: string;
@@ -379,7 +381,17 @@ export function renderProjectHomepageHtml(): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(TITLE)}</title>
   <meta name="description" content="${escapeHtml(DESCRIPTION)}">
+  <meta name="robots" content="index, follow">
   <link rel="canonical" href="${escapeHtml(canonical)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">
+  <meta property="og:title" content="${escapeHtml(TITLE)}">
+  <meta property="og:description" content="${escapeHtml(DESCRIPTION)}">
+  <meta property="og:url" content="${escapeHtml(canonical)}">
+  <meta property="og:locale" content="zh_CN">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="${escapeHtml(TITLE)}">
+  <meta name="twitter:description" content="${escapeHtml(DESCRIPTION)}">
   <style>${STYLE}</style>
 </head>
 <body>

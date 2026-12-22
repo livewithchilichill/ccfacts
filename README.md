@@ -1,9 +1,9 @@
 # CCFacts
 
-`ccfacts` 是一套开放事实仓库工具：**结构化 YAML 事实 + 唯一内容 Schema + 静态只读 JSON API + 可视化 Infobox 编辑器**。项目本身不持有任何数据，也不规定数据发布到哪里——数据属于各个**实例**仓库。实例把本项目安装为依赖，用一份 `ccfacts.config.json` 说明自己是谁、发布到哪里、接受谁的维护操作。
+`ccfacts` 是一套面向粉丝社区与下游项目的开放事实仓库工具，提供**结构化 YAML 事实规范、单一内容 Schema（Zod）、校验器、静态只读 JSON API 与可视化 Infobox 编辑器**，通过命令行 `ccfacts` 交付给各数据实例。项目本身不持有任何数据，也不规定数据发布到哪里；数据属于各个**实例**仓库，由 `ccfacts.config.json` 说明实例名称、仓库、发布源与维护入口。
 
 - **源码仓库**：[`livewithchilichill/ccfacts`](https://github.com/livewithchilichill/ccfacts)
-- **项目主页**（PNIC 门户）：<https://nic.livewith.cc/ccfacts>
+- **项目主页**（PNIC 门户）：<https://nic.livewith.cc/ccfacts/>
 - **官方实例**：**Lw/CC OpenData**（[`livewithchilichill/opendata`](https://github.com/livewithchilichill/opendata)，<https://data.livewith.cc>），服务于 ChiliChill（CC）粉丝社区。
 
 治理规则（Schema 提案、事实争议、修订留痕、非公开密封块）见 [GOVERNANCE.md](./GOVERNANCE.md)。
